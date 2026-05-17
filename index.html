@@ -1,103 +1,720 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
   <head>
-    <title>小车快跑</title>
+    <meta charset="UTF-8">
+    <title>Pi Car — 智能小车控制台</title>
+    <meta name="description" content="树莓派智能小车 Web 遥控面板">
     <meta name="viewport" content="initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,width=device-width">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0e1a">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
     <style>
-    * {
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-tap-highlight-color: rgba(255,0,0,0);
-    }
-      html,body {
+      /* ========== 基础重置 ========== */
+      *, *::before, *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+      }
+
+      :root {
+        --bg-primary: #0a0e1a;
+        --bg-card: #1a2035;
+        --bg-button: rgba(30, 41, 70, 0.7);
+        --bg-button-active: rgba(99, 102, 241, 0.35);
+        --border-subtle: rgba(99, 102, 241, 0.15);
+        --border-glow: rgba(99, 102, 241, 0.4);
+        --accent: #818cf8;
+        --accent-bright: #a5b4fc;
+        --accent-dim: #4f46e5;
+        --danger: #f43f5e;
+        --danger-glow: rgba(244, 63, 94, 0.4);
+        --success: #34d399;
+        --success-glow: rgba(52, 211, 153, 0.4);
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --text-dim: #64748b;
+        --radius-sm: 10px;
+        --radius-md: 16px;
+        --radius-lg: 24px;
+        --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+      }
+
+      html, body {
         height: 100%;
+        overflow: hidden;
+        font-family: var(--font-sans);
+        background: var(--bg-primary);
+        color: var(--text-primary);
       }
-      .commander{
-        width: 100px;
-        height: 100px;
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        margin-left: -50px;
-        margin-top: -50px;
+
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background:
+          radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.08) 0%, transparent 60%),
+          radial-gradient(ellipse at 80% 100%, rgba(244, 63, 94, 0.05) 0%, transparent 50%),
+          var(--bg-primary);
       }
-      button {
-        display: block;
+
+      /* ========== 头部状态栏 ========== */
+      .header {
         width: 100%;
-        height: 100%;
+        max-width: 480px;
+        padding: 16px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-shrink: 0;
+      }
+
+      .header-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .header-logo {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+      }
+
+      .header-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        background: linear-gradient(135deg, var(--text-primary), var(--accent-bright));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .status-badge {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 100px;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: var(--font-mono);
+        letter-spacing: 0.02em;
+        transition: all 0.4s ease;
+      }
+
+      .status-badge.disconnected {
+        background: rgba(244, 63, 94, 0.12);
+        color: var(--danger);
+        border: 1px solid rgba(244, 63, 94, 0.2);
+      }
+
+      .status-badge.connected {
+        background: rgba(52, 211, 153, 0.12);
+        color: var(--success);
+        border: 1px solid rgba(52, 211, 153, 0.2);
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .status-badge.connected .status-dot {
+        background: var(--success);
+        box-shadow: 0 0 8px var(--success-glow);
+        animation: pulse-dot 2s ease-in-out infinite;
+      }
+
+      .status-badge.disconnected .status-dot {
+        background: var(--danger);
+        box-shadow: 0 0 8px var(--danger-glow);
+      }
+
+      @keyframes pulse-dot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.5; transform: scale(0.8); }
+      }
+
+      /* ========== 指令日志面板 ========== */
+      .info-panel {
+        width: 100%;
+        max-width: 480px;
+        padding: 0 24px;
+        flex-shrink: 0;
+      }
+
+      .command-display {
+        background: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .command-label {
+        font-size: 12px;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+      }
+
+      .command-value {
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--accent-bright);
+        min-width: 80px;
+        text-align: right;
+        transition: all 0.2s ease;
+      }
+
+      .command-value.active {
+        color: var(--success);
+        text-shadow: 0 0 12px var(--success-glow);
+      }
+
+      /* ========== 控制区域 ========== */
+      .control-area {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        max-width: 480px;
+        padding: 16px 24px;
+      }
+
+      .dpad-container {
+        position: relative;
+        width: 280px;
+        height: 280px;
+      }
+
+      /* 十字形方向键 — 底盘背景 */
+      .dpad-bg {
         position: absolute;
-        border-radius: 100%;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        grid-template-rows: 1fr 1fr 1fr;
+      }
+
+      /* 方向按钮基础样式 */
+      .dpad-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 4px;
         outline: none;
-        background: #fff;
+        cursor: pointer;
+        position: relative;
+        z-index: 2;
+        background: var(--bg-button);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-secondary);
+        font-family: var(--font-sans);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        transition: all 0.15s ease;
+        -webkit-appearance: none;
+        appearance: none;
       }
-      button:active{
-        background: #666;
+
+      .dpad-btn svg {
+        width: 28px;
+        height: 28px;
+        stroke: var(--text-secondary);
+        stroke-width: 2;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transition: all 0.15s ease;
       }
-      #J_forward{
-        top: -100%;
-        left: 0;
+
+      .dpad-btn:active,
+      .dpad-btn.pressing {
+        background: var(--bg-button-active);
+        border-color: var(--border-glow);
+        color: var(--accent-bright);
+        transform: scale(0.96);
       }
-      #J_backward{
-        bottom: -100%;
+
+      .dpad-btn:active svg,
+      .dpad-btn.pressing svg {
+        stroke: var(--accent-bright);
+        filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.5));
       }
+
+      /* 方向键位置 */
+      #J_forward {
+        grid-column: 2;
+        grid-row: 1;
+        border-radius: var(--radius-md) var(--radius-md) 4px 4px;
+      }
+
       #J_left {
-        left: -100%;
+        grid-column: 1;
+        grid-row: 2;
+        border-radius: var(--radius-md) 4px 4px var(--radius-md);
       }
-      #J_right{
-        right: -100%;
+
+      #J_stop {
+        grid-column: 2;
+        grid-row: 2;
+        border-radius: 4px;
+        background: rgba(244, 63, 94, 0.12);
+        border-color: rgba(244, 63, 94, 0.2);
+        color: var(--danger);
       }
-      #J_stop{
-        background-color: #f00;
+
+      #J_stop svg {
+        stroke: var(--danger);
+      }
+
+      #J_stop:active,
+      #J_stop.pressing {
+        background: rgba(244, 63, 94, 0.3);
+        border-color: rgba(244, 63, 94, 0.5);
+        box-shadow: 0 0 30px rgba(244, 63, 94, 0.2);
+      }
+
+      #J_right {
+        grid-column: 3;
+        grid-row: 2;
+        border-radius: 4px var(--radius-md) var(--radius-md) 4px;
+      }
+
+      #J_backward {
+        grid-column: 2;
+        grid-row: 3;
+        border-radius: 4px 4px var(--radius-md) var(--radius-md);
+      }
+
+      /* 空白格子隐藏 */
+      .dpad-empty {
+        background: transparent;
+        pointer-events: none;
+      }
+
+      /* ========== 底部速度指示器 ========== */
+      .speed-section {
+        width: 100%;
+        max-width: 480px;
+        padding: 0 24px 24px;
+        flex-shrink: 0;
+      }
+
+      .speed-bar-container {
+        background: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 16px 20px;
+      }
+
+      .speed-bar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .speed-bar-label {
+        font-size: 12px;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+      }
+
+      .speed-bar-value {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        transition: all 0.3s ease;
+      }
+
+      .speed-bar-value.active {
+        color: var(--accent-bright);
+      }
+
+      .speed-track {
+        width: 100%;
+        height: 6px;
+        background: rgba(30, 41, 70, 0.8);
+        border-radius: 100px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .speed-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 100px;
+        background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+        box-shadow: 0 0 12px rgba(99, 102, 241, 0.4);
+        transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .speed-fill.active {
+        width: 70%;
+      }
+
+      .speed-fill.danger {
+        background: linear-gradient(90deg, var(--danger), #fb7185);
+        box-shadow: 0 0 12px var(--danger-glow);
+      }
+
+      /* ========== 键盘提示 ========== */
+      .keyboard-hint {
+        width: 100%;
+        max-width: 480px;
+        padding: 0 24px 20px;
+        flex-shrink: 0;
+        text-align: center;
+      }
+
+      .keyboard-hint p {
+        font-size: 11px;
+        color: var(--text-dim);
+        letter-spacing: 0.03em;
+      }
+
+      .keyboard-hint kbd {
+        display: inline-block;
+        padding: 2px 7px;
+        margin: 0 2px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: 5px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-secondary);
+        line-height: 1.6;
+      }
+
+      /* ========== 动画 ========== */
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .header { animation: fadeIn 0.5s ease forwards; }
+      .info-panel { animation: fadeIn 0.5s 0.1s ease both; }
+      .control-area { animation: fadeIn 0.6s 0.2s ease both; }
+      .speed-section { animation: fadeIn 0.5s 0.3s ease both; }
+      .keyboard-hint { animation: fadeIn 0.5s 0.4s ease both; }
+
+      /* ========== 响应式 ========== */
+      @media (max-height: 620px) {
+        .header { padding: 10px 20px; }
+        .info-panel { padding: 0 20px; }
+        .control-area { padding: 8px 20px; }
+        .dpad-container { width: 220px; height: 220px; }
+        .speed-section { padding: 0 20px 12px; }
+        .keyboard-hint { display: none; }
+      }
+
+      @media (min-width: 768px) {
+        .dpad-container { width: 300px; height: 300px; }
+        .dpad-btn svg { width: 32px; height: 32px; }
+        .dpad-btn { font-size: 12px; }
       }
     </style>
   </head>
+
   <body>
-    <div class="commander">
-      <button id="J_forward">前进</button>
-      <button id="J_backward">后退</button>
-      <button id="J_left">左转</button>
-      <button id="J_right">右转</button>
-      <button id="J_stop">停止</button>
+    <!-- 顶部状态栏 -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="header-logo">🚗</div>
+        <h1 class="header-title">Pi Car</h1>
+      </div>
+      <div id="J_status" class="status-badge disconnected">
+        <span class="status-dot"></span>
+        <span id="J_statusText">未连接</span>
+      </div>
+    </header>
+
+    <!-- 指令显示面板 -->
+    <div class="info-panel">
+      <div class="command-display">
+        <span class="command-label">当前指令</span>
+        <span id="J_commandText" class="command-value">IDLE</span>
+      </div>
     </div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script>
-    let socket = io();
-    let $forward = document.querySelector('#J_forward')
-    let $backward = document.querySelector('#J_backward')
-    let $left = document.querySelector('#J_left')
-    let $right = document.querySelector('#J_right')
-    let $stop = document.querySelector('#J_stop')
+    <!-- 方向键控制区域 -->
+    <main class="control-area">
+      <div class="dpad-container">
+        <div class="dpad-bg">
+          <!-- 第一行: _ ▲ _ -->
+          <div class="dpad-empty"></div>
+          <button id="J_forward" class="dpad-btn" aria-label="前进">
+            <svg viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l7-7 7 7"/></svg>
+            <span>前进</span>
+          </button>
+          <div class="dpad-empty"></div>
 
-    function forward() {
-      console.log('forward')
-      socket.emit('do', 'forward')
-    }
-    function backward() {
-      socket.emit('do', 'backward')
-    }
-    function left() {
-      socket.emit('do', 'left')
-    }
-    function right() {
-      socket.emit('do', 'right')
-    }
-    function stop() {
-      socket.emit('do', 'stop')
-    }
+          <!-- 第二行: ◄ ■ ► -->
+          <button id="J_left" class="dpad-btn" aria-label="左转">
+            <svg viewBox="0 0 24 24"><path d="M19 12l-14 0"/><path d="M12 5l-7 7 7 7"/></svg>
+            <span>左转</span>
+          </button>
+          <button id="J_stop" class="dpad-btn" aria-label="停止">
+            <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span>停止</span>
+          </button>
+          <button id="J_right" class="dpad-btn" aria-label="右转">
+            <svg viewBox="0 0 24 24"><path d="M5 12l14 0"/><path d="M12 5l7 7-7 7"/></svg>
+            <span>右转</span>
+          </button>
 
-    $forward.addEventListener('touchstart', forward, false)
-    $backward.addEventListener('touchstart', backward, false)
-    $left.addEventListener('touchstart', left, false)
-    $right.addEventListener('touchstart', right, false)
-    $stop.addEventListener('touchstart', stop, false)
+          <!-- 第三行: _ ▼ _ -->
+          <div class="dpad-empty"></div>
+          <button id="J_backward" class="dpad-btn" aria-label="后退">
+            <svg viewBox="0 0 24 24"><path d="M12 5l0 14"/><path d="M5 12l7 7 7-7"/></svg>
+            <span>后退</span>
+          </button>
+          <div class="dpad-empty"></div>
+        </div>
+      </div>
+    </main>
 
-    $forward.addEventListener('touchend', stop, false)
-    $backward.addEventListener('touchend', stop, false)
-    $left.addEventListener('touchend', stop, false)
-    $right.addEventListener('touchend', stop, false)
-    //$stop.addEventListener('touchend', stop, false)
-  </script>
+    <!-- 速度指示器 -->
+    <section class="speed-section">
+      <div class="speed-bar-container">
+        <div class="speed-bar-header">
+          <span class="speed-bar-label">电机输出</span>
+          <span id="J_speedValue" class="speed-bar-value">0%</span>
+        </div>
+        <div class="speed-track">
+          <div id="J_speedFill" class="speed-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 键盘操作提示 -->
+    <div class="keyboard-hint">
+      <p>键盘控制: <kbd>W</kbd> 前进 <kbd>S</kbd> 后退 <kbd>A</kbd> 左转 <kbd>D</kbd> 右转 <kbd>Space</kbd> 停止</p>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      // ========== DOM 元素 ==========
+      const $ = (sel) => document.querySelector(sel)
+      const $forward = $('#J_forward')
+      const $backward = $('#J_backward')
+      const $left = $('#J_left')
+      const $right = $('#J_right')
+      const $stop = $('#J_stop')
+      const $status = $('#J_status')
+      const $statusText = $('#J_statusText')
+      const $commandText = $('#J_commandText')
+      const $speedValue = $('#J_speedValue')
+      const $speedFill = $('#J_speedFill')
+
+      // ========== 状态管理 ==========
+      let currentCommand = 'IDLE'
+      let socket = null
+
+      // 指令映射表（用于 UI 显示）
+      const COMMAND_LABELS = {
+        forward: '前进 ▲',
+        backward: '后退 ▼',
+        left: '左转 ◄',
+        right: '右转 ►',
+        stop: '停止 ■',
+        IDLE: 'IDLE'
+      }
+
+      // ========== Socket.IO 连接 ==========
+      function initSocket () {
+        socket = io()
+
+        socket.on('connect', () => {
+          $status.className = 'status-badge connected'
+          $statusText.textContent = '已连接'
+        })
+
+        socket.on('disconnect', () => {
+          $status.className = 'status-badge disconnected'
+          $statusText.textContent = '未连接'
+          updateCommand('IDLE')
+        })
+      }
+
+      // ========== 指令发送 ==========
+      function sendCommand (cmd) {
+        if (!socket || !socket.connected) return
+        // 所有指令统一去重，避免 touchend + mouseleave 重复发送 stop（CODE-1）
+        if (cmd === currentCommand) return
+
+        socket.emit('do', cmd)
+        updateCommand(cmd)
+      }
+
+      function updateCommand (cmd) {
+        currentCommand = cmd
+        $commandText.textContent = COMMAND_LABELS[cmd] || cmd
+
+        // 切换活跃样式
+        const isMoving = cmd !== 'IDLE' && cmd !== 'stop'
+        $commandText.classList.toggle('active', isMoving)
+        $speedValue.classList.toggle('active', isMoving)
+
+        // 更新速度指示器（当前为固定值，后续可接入 PWM 调速实现动态读取）
+        if (isMoving) {
+          $speedValue.textContent = '70%'
+          $speedFill.className = 'speed-fill active'
+        } else {
+          $speedValue.textContent = '0%'
+          $speedFill.className = 'speed-fill'
+        }
+      }
+
+      // ========== 触摸事件（移动端） ==========
+      function bindTouch (el, cmd) {
+        el.addEventListener('touchstart', (e) => {
+          e.preventDefault()
+          el.classList.add('pressing')
+          sendCommand(cmd)
+        }, { passive: false })
+
+        el.addEventListener('touchend', (e) => {
+          e.preventDefault()
+          el.classList.remove('pressing')
+          if (cmd !== 'stop') {
+            sendCommand('stop')
+          }
+        }, { passive: false })
+
+        el.addEventListener('touchcancel', (e) => {
+          el.classList.remove('pressing')
+          if (cmd !== 'stop') {
+            sendCommand('stop')
+          }
+        })
+      }
+
+      // ========== 鼠标事件（桌面端） ==========
+      function bindMouse (el, cmd) {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault()
+          el.classList.add('pressing')
+          sendCommand(cmd)
+        })
+
+        el.addEventListener('mouseup', (e) => {
+          e.preventDefault()
+          el.classList.remove('pressing')
+          if (cmd !== 'stop') {
+            sendCommand('stop')
+          }
+        })
+
+        el.addEventListener('mouseleave', (e) => {
+          if (el.classList.contains('pressing')) {
+            el.classList.remove('pressing')
+            if (cmd !== 'stop') {
+              sendCommand('stop')
+            }
+          }
+        })
+      }
+
+      // ========== 键盘事件 ==========
+      const KEY_MAP = {
+        'w': { cmd: 'forward', el: $forward },
+        'W': { cmd: 'forward', el: $forward },
+        'ArrowUp': { cmd: 'forward', el: $forward },
+        's': { cmd: 'backward', el: $backward },
+        'S': { cmd: 'backward', el: $backward },
+        'ArrowDown': { cmd: 'backward', el: $backward },
+        'a': { cmd: 'left', el: $left },
+        'A': { cmd: 'left', el: $left },
+        'ArrowLeft': { cmd: 'left', el: $left },
+        'd': { cmd: 'right', el: $right },
+        'D': { cmd: 'right', el: $right },
+        'ArrowRight': { cmd: 'right', el: $right },
+        ' ': { cmd: 'stop', el: $stop }
+      }
+
+      const pressedKeys = new Set()
+
+      document.addEventListener('keydown', (e) => {
+        if (pressedKeys.has(e.key)) return
+        const mapping = KEY_MAP[e.key]
+        if (mapping) {
+          e.preventDefault()
+          pressedKeys.add(e.key)
+          mapping.el.classList.add('pressing')
+          sendCommand(mapping.cmd)
+        }
+      })
+
+      document.addEventListener('keyup', (e) => {
+        pressedKeys.delete(e.key)
+        const mapping = KEY_MAP[e.key]
+        if (mapping) {
+          e.preventDefault()
+          mapping.el.classList.remove('pressing')
+          if (mapping.cmd !== 'stop') {
+            // 检查是否还有其他方向键按住，如有则切换到该方向（UX-1）
+            let resumed = false
+            for (const key of pressedKeys) {
+              const other = KEY_MAP[key]
+              if (other && other.cmd !== 'stop') {
+                sendCommand(other.cmd)
+                resumed = true
+                break
+              }
+            }
+            if (!resumed) {
+              sendCommand('stop')
+            }
+          }
+        }
+      })
+
+      // ========== 初始化 ==========
+      const buttons = [
+        { el: $forward, cmd: 'forward' },
+        { el: $backward, cmd: 'backward' },
+        { el: $left, cmd: 'left' },
+        { el: $right, cmd: 'right' },
+        { el: $stop, cmd: 'stop' }
+      ]
+
+      buttons.forEach(({ el, cmd }) => {
+        bindTouch(el, cmd)
+        bindMouse(el, cmd)
+      })
+
+      initSocket()
+    </script>
   </body>
 </html>

@@ -1,9 +1,19 @@
 {
   "name": "pi-car",
-  "version": "1.0.0",
-  "description": "## 安装rpio",
+  "version": "2.0.0",
+  "description": "树莓派智能小车 Web 遥控控制器",
   "main": "app.js",
   "scripts": {
+    "start": "node app.js",
+    "clean": "sudo killall pigpiod 2>/dev/null; sudo rm -f /var/run/pigpio.pid",
+    "start:pi": "pnpm run clean && sudo node app.js",
+    "setup": "sudo apt-get update && sudo apt-get install -y pigpio python3 make g++",
+    "rebuild": "pnpm approve-builds && pnpm rebuild pigpio",
+    "pm2:start": "pnpm run clean && sudo pm2 start ecosystem.config.js",
+    "pm2:stop": "sudo pm2 stop ecosystem.config.js",
+    "pm2:restart": "pnpm run clean && sudo pm2 restart ecosystem.config.js",
+    "pm2:logs": "sudo pm2 logs pi-car",
+    "pm2:startup": "sudo pm2 startup && sudo pm2 save",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -17,8 +27,11 @@
   },
   "homepage": "https://github.com/xiaoshan5733/pi-car#readme",
   "dependencies": {
-    "express": "^4.15.2",
-    "rpio": "^0.9.16",
-    "socket.io": "^1.7.3"
+    "express": "^5.2.1",
+    "pigpio": "^3.3.1",
+    "socket.io": "^4.8.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
